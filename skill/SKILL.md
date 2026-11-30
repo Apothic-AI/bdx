@@ -78,23 +78,36 @@ bdx schema set /tmp/threads.json --name threads
 bdx schema list
 ```
 
-A minimal fleet schema looks like this (`/tmp/fleet.json`):
+A working fleet schema looks like this (`bdx schema get --name fleet`):
 
 ```json
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Fleet properties",
-  "description": "General bead properties used by the fleet.",
   "type": "object",
-  "required": ["due_date"],
+  "title": "Fleet properties",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
     "due_date": {
-      "type": "string", "format": "date",
-      "title": "Due date", "description": "When the bead is due (YYYY-MM-DD)."
+      "type": "string",
+      "title": "Due date",
+      "description": "When it is due"
+    },
+    "source_refs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "title": "Source refs",
+      "description": "Source document references (doc path + line, e.g. 'Fleet TODOs.md:1090') — multiple allowed"
     },
     "status_class": {
-      "type": "string", "enum": ["active", "blocked", "waiting", "done"],
-      "title": "Status class", "description": "Coarse status used by boards and queries."
+      "enum": ["active", "operator-deferred", "blocked"],
+      "type": "string",
+      "title": "Status class",
+      "description": "Fleet status class"
+    },
+    "time_spent_minutes": {
+      "type": "integer",
+      "title": "Time spent (minutes)",
+      "minimum": 0,
+      "description": "Actual minutes spent on this bead (beads tracks the estimate in estimated_minutes; this is the actual)"
     }
   }
 }
@@ -106,6 +119,36 @@ set the new property on beads. Do not edit `bdx_schemas` by hand.
 **Naming recommendation (not enforced):** name general bead properties `fleet` and pass
 `--schema fleet` explicitly. A schema literally named `bdx` would put its data at
 `metadata.bdx.bdx` — legal, but easy to misread.
+
+## Live schemas
+
+Two schemas are installed (as of 2026-11-30). These are the current definitions — read `bdx properties` or `bdx schema get --name <name>` for the live truth, since a schema can change.
+
+### `fleet` — general bead properties
+
+| Property | Type | Notes |
+|---|---|---|
+| `due_date` | string | When the bead is due (YYYY-MM-DD). Beads has no native due-date field. |
+| `status_class` | string, enum | `active`, `operator-deferred`, `blocked`. Coarse status class for boards and queries. |
+| `source_refs` | array of strings | Source document references — doc path + line, e.g. `Fleet TODOs.md:1090`. Multiple allowed; this is the plural form (a single `source_ref` was rejected). |
+| `time_spent_minutes` | integer, minimum 0 | Actual minutes spent on the bead. Beads tracks the estimate in `estimated_minutes`; this is the actual. |
+
+`queue_position` was considered and rejected — the P0–P3 prioritisation is sufficient.
+
+### `threads` — discussion threads on a bead
+
+| Property | Type | Notes |
+|---|---|---|
+| `messages` | array of objects | Thread messages. Items carry `id`, `author`, `body`, `reply_to`, `created_at` (`author` and `body` required). |
+| `resolved` | boolean | Whether the thread is closed. |
+
+### On-disk copies
+
+The schemas also live on disk as version-controlled files in the Yellowstone repo, in `bdx-schemas/`, one file per schema with the `.bdx.schema.json` extension:
+- `bdx-schemas/fleet.bdx.schema.json`
+- `bdx-schemas/threads.bdx.schema.json`
+
+The file is the version-controlled copy; the Dolt `bdx_schemas` table is the runtime copy. Changes flow file → DB via `bdx schema set <file> --name <name>`. Do not edit the table by hand, and do not let the file and the table drift — after changing a schema, verify with `bdx schema get --name <name>` that the DB matches the file.
 
 ## `--schema` selection
 
