@@ -93,6 +93,22 @@ bdx validate swarm-abc
 
 Use `--json` wherever a command reports data to get machine-readable output.
 
+## Schema files on disk
+
+A schema has two copies: the **file** in the Yellowstone repository and the **row** in the
+`bdx_schemas` table. The file is the version-controlled definition; the table is the runtime copy
+bdx reads. **Changes flow file → table**, never the other way:
+
+```sh
+bdx schema set bdx-schemas/fleet.bdx.schema.json
+bdx schema get --name fleet        # prove the table copy matches the file
+```
+
+Schema files use the **`.bdx.schema.json`** extension and live in the top-level `bdx-schemas/`
+directory of the Yellowstone repository — not in this component, which carries the tool rather than
+its data. One file per named schema, named for the schema. Do not hand-edit rows in `bdx_schemas`:
+an edit made there is invisible to review and is lost the next time a file is published.
+
 ## Commands
 
 ### `bdx schema set <schema.json> [--name <name>] [--json]`
